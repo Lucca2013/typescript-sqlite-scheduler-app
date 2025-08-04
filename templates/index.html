@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Agendamento</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #fdf2e9;
+      color: #333;
+      padding: 40px;
+      max-width: 600px;
+      margin: auto;
+    }
+
+    h1 {
+      color: #c0392b;
+    }
+
+    form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input,
+    button {
+      padding: 10px;
+      font-size: 1rem;
+    }
+
+    input[type="text"],
+    input[type="datetime-local"] {
+      flex: 1;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+
+    button[type="submit"] {
+      background: #e74c3c;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 44px;
+      height: 44px;
+      font-size: 1.4rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      background: white;
+      margin-bottom: 10px;
+      padding: 10px;
+      border-radius: 6px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-excluir {
+      background: #c0392b;
+      border: none;
+      color: white;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .lang-buttons {
+      margin-bottom: 20px;
+    }
+
+    .lang-buttons button {
+      padding: 8px 15px;
+      margin-right: 10px;
+      cursor: pointer;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      background: #fff;
+      font-weight: bold;
+    }
+
+    .lang-buttons button.active {
+      background: #e74c3c;
+      color: white;
+      border-color: #e74c3c;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="lang-buttons">
+    <button id="btn-pt" class="active">Português</button>
+    <button id="btn-en">English</button>
+  </div>
+
+  <h1 id="title">📅 Pizzas agendadas</h1>
+
+  <form id="form-agendamento">
+    <input type="text" name="nome" id="input-name" placeholder="nome" required />
+    <input type="datetime-local" name="horario" id="input-date" required />
+    <button type="submit" id="submit-btn">+</button>
+  </form>
+
+  <ul id="lista-agendamentos"></ul>
+
+  <script>
+    const texts = {
+      "pt": {
+        title: "📅 Pizzas agendadas",
+        namePlaceholder: "nome",
+        submitButton: "+",
+        deleteButton: "Excluir"
+      },
+      "en": {
+        title: "📅 Scheduled Pizzas",
+        namePlaceholder: "name",
+        submitButton: "+",
+        deleteButton: "Delete"
+      }
+    };
+
+    let currentLang = 'pt';
+
+    const btnPT = document.getElementById('btn-pt');
+    const btnEN = document.getElementById('btn-en');
+    const title = document.getElementById('title');
+    const inputName = document.getElementById('input-name');
+    const submitBtn = document.getElementById('submit-btn');
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      const t = texts[lang];
+      title.textContent = t.title;
+      inputName.placeholder = t.namePlaceholder;
+      submitBtn.textContent = t.submitButton;
+
+      // Atualiza botões excluir
+      document.querySelectorAll('.btn-excluir').forEach(btn => {
+        btn.textContent = t.deleteButton;
+      });
+
+      // Atualiza botão ativo visual
+      btnPT.classList.toggle('active', lang === 'pt');
+      btnEN.classList.toggle('active', lang === 'en');
+    }
+
+    btnPT.addEventListener('click', () => applyLanguage('pt'));
+    btnEN.addEventListener('click', () => applyLanguage('en'));
+
+    async function carregarAgendamentos() {
+      const res = await fetch('/agendamentos');
+      const data = await res.json();
+
+      const list = document.getElementById('lista-agendamentos');
+      list.innerHTML = '';
+
+      data.forEach(item => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <span>${item.nome} - ${new Date(item.horario).toLocaleString(currentLang === 'pt' ? 'pt-BR' : 'en-US')}</span>
+          <button class="btn-excluir" data-id="${item.id}">${texts[currentLang].deleteButton}</button>
+        `;
+        list.appendChild(li);
+      });
+
+      document.querySelectorAll('.btn-excluir').forEach(botao => {
+        botao.addEventListener('click', async (e) => {
+          const id = e.target.dataset.id;
+          if (!id) return;
+          await fetch(`/delete/${id}`, { method: 'DELETE' });
+          carregarAgendamentos();
+        });
+      });
+    }
+
+    const form = document.getElementById('form-agendamento');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const data = new URLSearchParams(formData);
+
+      await fetch('/agendar', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: data
+      });
+
+      form.reset();
+      carregarAgendamentos();
+    });
+
+    // Inicializa
+    applyLanguage('pt');
+    carregarAgendamentos();
+  </script>
+</body>
+
+</html>
